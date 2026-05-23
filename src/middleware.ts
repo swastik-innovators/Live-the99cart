@@ -2,8 +2,35 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function middleware(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const hostname = request.headers.get('host') || '';
   const { pathname } = request.nextUrl;
   
+  // Resolve subdomain
+  let subdomain = '';
+  if (hostname.includes('localhost') || hostname.includes('lvh.me')) {
+    const hostParts = hostname.split(':');
+    const domainParts = hostParts[0].split('.');
+    if (domainParts.length > 1) {
+      subdomain = domainParts[0];
+    }
+  } else {
+    const hostParts = hostname.split('.');
+    if (hostParts.length > 2) {
+      subdomain = hostParts[0];
+    }
+  }
+
+  // Rewrite for seller subdomains
+  const reservedSubdomains = ['www', 'creator', 'hub', 'admin', 'api'];
+  if (subdomain && !reservedSubdomains.includes(subdomain.toLowerCase())) {
+    // If accessing the store root, rewrite internally to /store/[subdomain]
+    if (pathname === '/') {
+      url.pathname = `/store/${subdomain.toLowerCase()}`;
+      return NextResponse.rewrite(url);
+    }
+  }
+
   // Mock auth token from cookies
   const userToken = request.cookies.get('auth_token')?.value;
   const userRole = request.cookies.get('user_role')?.value; // MASTER_ADMIN, SELLER, CUSTOMER, GUEST
@@ -74,11 +101,13 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/dashboard/:path*',
-    '/login',
-    '/register',
-    '/onboarding',
-    '/master-admin/:path*',
-    '/seller-dashboard/:path*',
+    /*
+     * Match all request paths except for the ones starting with:
+     * - api (API routes)
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - favicon.ico (favicon file)
+     */
+    '/((?!api|_next/static|_next/image|favicon.ico).*)',
   ],
 };

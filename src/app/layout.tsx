@@ -19,14 +19,36 @@ export const metadata: Metadata = {
 
 import { Navbar } from "@/components/shared/Navbar";
 import { Footer } from "@/components/shared/Footer";
+import { headers } from "next/headers";
 
 import { Providers } from "@/components/Providers";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const headersList = await headers();
+  const host = headersList.get("host") || "";
+
+  // Resolve subdomain
+  let subdomain = "";
+  if (host.includes("localhost") || host.includes("lvh.me")) {
+    const hostParts = host.split(":");
+    const domainParts = hostParts[0].split(".");
+    if (domainParts.length > 1) {
+      subdomain = domainParts[0];
+    }
+  } else {
+    const hostParts = host.split(".");
+    if (hostParts.length > 2) {
+      subdomain = hostParts[0];
+    }
+  }
+
+  const reservedSubdomains = ["www", "creator", "hub", "admin", "api"];
+  const isSubdomain = subdomain && !reservedSubdomains.includes(subdomain.toLowerCase());
+
   return (
     <html
       lang="en"
@@ -34,11 +56,11 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col font-sans bg-background">
         <Providers>
-          <Navbar />
+          {!isSubdomain && <Navbar />}
           <main className="flex-1 w-full bg-background">
             {children}
           </main>
-          <Footer />
+          {!isSubdomain && <Footer />}
         </Providers>
       </body>
     </html>
