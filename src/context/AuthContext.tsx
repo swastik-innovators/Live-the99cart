@@ -80,8 +80,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             document.cookie = `onboarding_completed=${backendUser.onboarding_completed ? 'true' : 'false'}; path=/; max-age=604800; SameSite=Strict`;
           }
         } else {
-          // Token expired or invalid
-          logout();
+          // Token expired or invalid - clear session state
+          setUser(null);
+          localStorage.removeItem("user");
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("refresh_token");
+          document.cookie = "auth_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+          document.cookie = "user_role=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+          document.cookie = "onboarding_completed=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;";
+          
+          // Only redirect to login if currently on a protected route
+          const path = window.location.pathname;
+          if (path.startsWith("/dashboard") || path.startsWith("/onboarding")) {
+            router.push("/login");
+          }
         }
       } catch (err) {
         console.error("Session verification failed", err);
